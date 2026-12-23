@@ -22,12 +22,12 @@ export function ParticleNetwork() {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
 
     let width = 0;
     let height = 0;
     let particles: Particle[] = [];
-    let frameId: number;
+    let frameId: number | null = null;
 
     function resize() {
       const rect = canvas!.getBoundingClientRect();
@@ -85,7 +85,9 @@ export function ParticleNetwork() {
 
     resize();
     seed();
-    tick();
+    if (!mq.matches) {
+      tick();
+    }
 
     const observer = new ResizeObserver(() => {
       resize();
@@ -93,9 +95,25 @@ export function ParticleNetwork() {
     });
     observer.observe(canvas);
 
+    function handleMotionChange(e: MediaQueryListEvent) {
+      if (e.matches) {
+        if (frameId !== null) {
+          cancelAnimationFrame(frameId);
+          frameId = null;
+        }
+      } else if (frameId === null) {
+        frameId = requestAnimationFrame(tick);
+      }
+    }
+
+    mq.addEventListener('change', handleMotionChange);
+
     return () => {
-      cancelAnimationFrame(frameId);
+      if (frameId !== null) {
+        cancelAnimationFrame(frameId);
+      }
       observer.disconnect();
+      mq.removeEventListener('change', handleMotionChange);
     };
   }, []);
 
